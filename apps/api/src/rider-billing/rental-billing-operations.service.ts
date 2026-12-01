@@ -37,8 +37,12 @@ export class RentalBillingOperations {
   ) {}
 
   async todayDueReport(clientId: string, page = 1, pageSize = 25) {
+    return this.rentalDueReport(clientId, page, pageSize, 0);
+  }
+
+  async rentalDueReport(clientId: string, page = 1, pageSize = 25, dayOffset = 0) {
     const now = new Date();
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + dayOffset));
     const end = new Date(start.getTime() + 86400000);
     const invoices = await this.db.riderInvoice.findMany({
       where: { clientId, invoiceType: 'RENTAL', dueDate: { gte: start, lt: end }, outstandingAmount: { gt: 0 }, status: { in: ['FINALIZED', 'PARTIALLY_PAID', 'OVERDUE'] } },
