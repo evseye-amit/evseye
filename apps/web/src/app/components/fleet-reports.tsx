@@ -23,7 +23,7 @@ export function FleetReports({ refreshKey }: { refreshKey: number }) {
     setLoading(true);
     setMessage("");
     const query = new URLSearchParams(); if (from) query.set("from", from); if (to) query.set("to", to);
-    const source = report === "all-fleet" ? "/api/v1/fleets?page=1&pageSize=100" : `/api/v1/client/fleet-reports/${report}?${query}`;
+    const source = report === "all-fleet" ? "/api/v1/fleets?page=1&pageSize=100" : report === "allocation" ? "/api/v1/allocations?page=1&pageSize=100" : `/api/v1/client/fleet-reports/${report}?${query}`;
     void sessionFetch(source).then(async response => {
       const body = await response.json() as { data?: unknown; message?: string };
       if (!response.ok) throw new Error(body.message || "Unable to load report.");
@@ -38,7 +38,7 @@ export function FleetReports({ refreshKey }: { refreshKey: number }) {
     setLoading(true); setMessage("");
     try {
       const query = new URLSearchParams(); if (from) query.set("from", from); if (to) query.set("to", to);
-      const source = report === "all-fleet" ? "/api/v1/fleets?page=1&pageSize=100" : `/api/v1/client/fleet-reports/${report}?${query}`;
+      const source = report === "all-fleet" ? "/api/v1/fleets?page=1&pageSize=100" : report === "allocation" ? "/api/v1/allocations?page=1&pageSize=100" : `/api/v1/client/fleet-reports/${report}?${query}`;
       const response = await sessionFetch(source);
       const body = await response.json() as { data?: Record<string, unknown>[]; message?: string };
       if (!response.ok) throw new Error(body.message || "Unable to generate report.");
