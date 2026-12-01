@@ -47,6 +47,7 @@ import { BanksModule } from './banks/banks.module.js';
 import { WorkPartnersModule } from './work-partners/work-partners.module.js';
 import { AppUpdateModule } from './app-updates/app-update.module.js';
 import { ImportsModule } from './imports/imports.module.js';
+import { FleetReportsModule } from './fleet-reports/fleet-reports.module.js';
 
 @Module({
   imports: [
@@ -108,6 +109,7 @@ import { ImportsModule } from './imports/imports.module.js';
     FleetManagerHomeModule,
     FleetManagerMaintenanceModule,
     AuditModule,
+    FleetReportsModule,
     HealthModule,
   ],
   providers: [

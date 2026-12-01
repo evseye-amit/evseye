@@ -6,6 +6,7 @@ import { PanelLoadingContext } from "./components/panel-loading";
 import { PaymentTransactions } from "./components/payment-transactions";
 import { RentalBilling } from "./components/rental-billing";
 import { RentalReports } from "./components/rental-reports";
+import { FleetReports } from "./components/fleet-reports";
 import { AutoPayWorkspace } from "./components/autopay-workspace";
 import { SettlementWorkspace } from "./components/settlement-workspace";
 import { PaymentOperations } from "./components/payment-operations";
@@ -117,6 +118,7 @@ const CLIENT_TAB_TITLES: Record<Tab, string> = {
   "autopay-settings": "AutoPay",
   "rental-billing": "Rent billing",
   "rental-reports": "Rental Reports",
+  "fleet-reports": "Fleet Reports",
   "payment-reconciliation": "Refunds & Reconciliation",
   "payment-settlements": "Settlements",
   "payment-transactions": "Payment Transactions",
@@ -159,6 +161,7 @@ const ACTIVE_CLIENT_TABS = new Set<Tab>([
   "autopay-settings",
   "rental-billing",
   "rental-reports",
+  "fleet-reports",
   "payment-transactions",
   "payment-reconciliation",
   "payment-settlements",
@@ -850,6 +853,11 @@ export default function Home() {
         setItems((await viewRequest("/rider-documents", {}, token)) as RecordItem[]);
       } else if (nextTab === "locations") {
         setHubs((await viewRequest("/hubs", {}, token)) as RecordItem[]);
+      } else if (nextTab === "fleet-reports") {
+        // Fleet Reports owns its data loading and presentation. Do not let the
+        // generic resource loader request /fleet-reports and render it with
+        // the standard CRUD columns.
+        setItems([]);
       } else if (PHOTO_EVIDENCE_TABS.has(nextTab)) {
         const key = evidenceWorkflow(nextTab);
         setConfiguredRequirements(await viewRequest(`/media/photo-requirements?workFlowType=${key.workFlowType}&subjectType=${key.subjectType}`, {}, token) as RecordItem[]);
@@ -2250,6 +2258,7 @@ export default function Home() {
         {tab === "rider-reference-review" && <RiderReferenceReview refreshKey={panelRefreshKey} />}
         {tab === "rental-billing" && userRoles.includes("CLIENT_ADMIN") && <RentalBilling key={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "rental-reports" && userRoles.includes("CLIENT_ADMIN") && <RentalReports key={identityKey} refreshKey={panelRefreshKey} />}
+        {tab === "fleet-reports" && userRoles.includes("CLIENT_ADMIN") && <FleetReports key={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "autopay-settings" && userRoles.includes("CLIENT_ADMIN") && <AutoPayWorkspace key={identityKey} identityKey={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "payment-transactions" && userRoles.includes("CLIENT_ADMIN") && <PaymentTransactions key={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "payment-settlements" && userRoles.includes("CLIENT_ADMIN") && <SettlementWorkspace key={identityKey} refreshKey={panelRefreshKey} />}
@@ -2620,6 +2629,7 @@ export default function Home() {
           tab !== "autopay-settings" &&
           tab !== "rental-billing" &&
           tab !== "rental-reports" &&
+          tab !== "fleet-reports" &&
           tab !== "rider-rate-cards" &&
           tab !== "payment-transactions" &&
           tab !== "payment-reconciliation" &&
