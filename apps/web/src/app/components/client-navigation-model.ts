@@ -107,7 +107,6 @@ export const CLIENT_NAVIGATION: Array<{
     label: "Monitoring & Compliance",
     kyc: true,
     items: [
-      { id: "reports", label: "Reports", group: "Reports" },
       { id: "rental-reports", label: "Rental Reports", group: "Reports" },
       { id: "audit", label: "Audit Log" },
       { id: "feature-usage", label: "Feature Usage" },
