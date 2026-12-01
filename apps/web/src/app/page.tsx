@@ -5,6 +5,7 @@ import { guardLinkNavigation, requestNavigation } from "./components/unsaved-cha
 import { PanelLoadingContext } from "./components/panel-loading";
 import { PaymentTransactions } from "./components/payment-transactions";
 import { RentalBilling } from "./components/rental-billing";
+import { RentalReports } from "./components/rental-reports";
 import { AutoPayWorkspace } from "./components/autopay-workspace";
 import { SettlementWorkspace } from "./components/settlement-workspace";
 import { PaymentOperations } from "./components/payment-operations";
@@ -115,6 +116,7 @@ const CLIENT_BULK_CONFIG: Record<ClientBulkTab, { title: string; requiredColumns
 const CLIENT_TAB_TITLES: Record<Tab, string> = {
   "autopay-settings": "AutoPay",
   "rental-billing": "Rent billing",
+  "rental-reports": "Rental Reports",
   "payment-reconciliation": "Refunds & Reconciliation",
   "payment-settlements": "Settlements",
   "payment-transactions": "Payment Transactions",
@@ -2246,6 +2248,7 @@ export default function Home() {
         {tab === "work-partners" && userRoles.includes("CLIENT_ADMIN") && <WorkPartnerManager refreshKey={panelRefreshKey} mode="client" request={request} token={token} />}
         {tab === "rider-reference-review" && <RiderReferenceReview refreshKey={panelRefreshKey} />}
         {tab === "rental-billing" && userRoles.includes("CLIENT_ADMIN") && <RentalBilling key={identityKey} refreshKey={panelRefreshKey} />}
+        {tab === "rental-reports" && userRoles.includes("CLIENT_ADMIN") && <RentalReports key={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "autopay-settings" && userRoles.includes("CLIENT_ADMIN") && <AutoPayWorkspace key={identityKey} identityKey={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "payment-transactions" && userRoles.includes("CLIENT_ADMIN") && <PaymentTransactions key={identityKey} refreshKey={panelRefreshKey} />}
         {tab === "payment-settlements" && userRoles.includes("CLIENT_ADMIN") && <SettlementWorkspace key={identityKey} refreshKey={panelRefreshKey} />}
@@ -2615,6 +2618,7 @@ export default function Home() {
           tab !== "notifications" &&
           tab !== "autopay-settings" &&
           tab !== "rental-billing" &&
+          tab !== "rental-reports" &&
           tab !== "rider-rate-cards" &&
           tab !== "payment-transactions" &&
           tab !== "payment-reconciliation" &&

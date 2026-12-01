@@ -37,6 +37,7 @@ export type Tab =
   | "notifications"
   | "zones"
   | "reports"
+  | "rental-reports"
   | "feature-usage";
 
 export const CLIENT_NAVIGATION: Array<{
@@ -106,7 +107,8 @@ export const CLIENT_NAVIGATION: Array<{
     label: "Monitoring & Compliance",
     kyc: true,
     items: [
-      { id: "reports", label: "Reports" },
+      { id: "reports", label: "Reports", group: "Reports" },
+      { id: "rental-reports", label: "Rental Reports", group: "Reports" },
       { id: "audit", label: "Audit Log" },
       { id: "feature-usage", label: "Feature Usage" },
     ],
@@ -156,12 +158,13 @@ export const CLIENT_TAB_ICONS: Record<Tab, IconName> = {
   notifications: "notification",
   zones: "zone",
   reports: "reports",
+  "rental-reports": "reports",
   "feature-usage": "usage",
 };
 
 export function canAccessTab(id: Tab, userRoles: string[]) {
     if (userRoles.some(role => ["ADVISOR","QC_MANAGER"].includes(role))) return ["installation-board","vehicle-preparation","quality-check"].includes(id);
-    if (["audit","rental-billing","autopay-settings","payment-transactions","payment-reconciliation","payment-settlements","spares-penalties","legal-documents","refer-and-earn","readiness-settings","work-partners"].includes(id)) return userRoles.includes("CLIENT_ADMIN");
+    if (["audit","rental-billing","rental-reports","autopay-settings","payment-transactions","payment-reconciliation","payment-settlements","spares-penalties","legal-documents","refer-and-earn","readiness-settings","work-partners"].includes(id)) return userRoles.includes("CLIENT_ADMIN");
     if (["notifications","advisors","qc-managers"].includes(id)) return userRoles.some(role => ["CLIENT_ADMIN","FLEET_MANAGER"].includes(role));
     return true;
 }
