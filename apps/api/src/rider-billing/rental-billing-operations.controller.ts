@@ -31,6 +31,15 @@ export class RentalBillingOperationsController {
     private readonly service: RentalBillingOperations,
     private readonly clients: ClientContextService,
   ) {}
+  @Get('reports/today-rental-due') async todayDue(@CurrentUser() user: AuthUser, @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('pageSize', new DefaultValuePipe(25), ParseIntPipe) pageSize: number) {
+    return { data: await this.service.todayDueReport(this.clients.requireClientId(user), page, Math.min(Math.max(pageSize, 1), 10000)) };
+  }
+  @Get('reports/tomorrow-rental-due') async tomorrowDue(@CurrentUser() user: AuthUser, @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('pageSize', new DefaultValuePipe(25), ParseIntPipe) pageSize: number) {
+    return { data: await this.service.rentalDueReport(this.clients.requireClientId(user), page, Math.min(Math.max(pageSize, 1), 10000), 1) };
+  }
+  @Get('reports/day-after-tomorrow-rental-due') async dayAfterTomorrowDue(@CurrentUser() user: AuthUser, @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('pageSize', new DefaultValuePipe(25), ParseIntPipe) pageSize: number) {
+    return { data: await this.service.rentalDueReport(this.clients.requireClientId(user), page, Math.min(Math.max(pageSize, 1), 10000), 2) };
+  }
   @Get() async audit(
     @CurrentUser() user: AuthUser,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
