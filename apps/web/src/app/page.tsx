@@ -158,6 +158,7 @@ const CLIENT_TAB_TITLES: Record<Tab, string> = {
 const ACTIVE_CLIENT_TABS = new Set<Tab>([
   "autopay-settings",
   "rental-billing",
+  "rental-reports",
   "payment-transactions",
   "payment-reconciliation",
   "payment-settlements",
