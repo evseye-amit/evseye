@@ -1,5 +1,5 @@
 import { RentalBillingOperations } from './rental-billing-operations.service.js';
-import { RentalBillingOperationsController } from './rental-billing-operations.controller.js';
+import { LegacyRentalReportsController, RentalBillingOperationsController } from './rental-billing-operations.controller.js';
 import { RentalBillingRunner } from './rental-billing-runner.service.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { Module } from '@nestjs/common';
@@ -21,6 +21,7 @@ import { RiderBillingJob } from './rider-billing.job.js';
   imports: [AuthModule, WalletModule],
   controllers: [
     RentalBillingOperationsController,
+    LegacyRentalReportsController,
     RiderBillingAppController,
     RiderBillingOperationsController,
     RiderBillingPhase6Controller,

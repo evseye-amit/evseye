@@ -122,3 +122,29 @@ export class RentalBillingOperationsController {
     };
   }
 }
+
+// Compatibility endpoint for older client-operation web bundles.
+@Controller('rental-reports')
+@UseGuards(AccessTokenGuard, RolesGuard)
+@Roles(UserRole.CLIENT_ADMIN)
+export class LegacyRentalReportsController {
+  constructor(
+    private readonly service: RentalBillingOperations,
+    private readonly clients: ClientContextService,
+  ) {}
+
+  @Get()
+  async todayDue(
+    @CurrentUser() user: AuthUser,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('pageSize', new DefaultValuePipe(25), ParseIntPipe) pageSize: number,
+  ) {
+    return {
+      data: await this.service.todayDueReport(
+        this.clients.requireClientId(user),
+        page,
+        Math.min(Math.max(pageSize, 1), 10000),
+      ),
+    };
+  }
+}

@@ -44,18 +44,22 @@ export class RentalBillingOperations {
     const now = new Date();
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + dayOffset));
     const end = new Date(start.getTime() + 86400000);
-    const invoices = await this.db.riderInvoice.findMany({
-      where: { clientId, invoiceType: 'RENTAL', dueDate: { gte: start, lt: end }, outstandingAmount: { gt: 0 }, status: { in: ['FINALIZED', 'PARTIALLY_PAID', 'OVERDUE'] } },
+    const where: Prisma.RiderInvoiceWhereInput = { clientId, invoiceType: 'RENTAL', dueDate: { gte: start, lt: end }, outstandingAmount: { gt: 0 }, status: { in: ['FINALIZED', 'PARTIALLY_PAID', 'OVERDUE'] } };
+    const [invoices, total] = await Promise.all([
+      this.db.riderInvoice.findMany({
+      where,
       include: { rider: { select: { id: true, name: true, mobile: true } } },
       orderBy: [{ dueDate: 'asc' }, { invoiceNumber: 'asc' }], skip: (page - 1) * pageSize, take: pageSize + 1,
-    });
+      }),
+      this.db.riderInvoice.count({ where }),
+    ]);
     const hasMore = invoices.length > pageSize;
     const rows = invoices.slice(0, pageSize);
     const riderIds = [...new Set(rows.map((row) => row.riderId))];
     const mandates = await this.db.paymentMandate.findMany({ where: { clientId, riderId: { in: riderIds } }, orderBy: [{ createdAt: 'desc' }], select: { riderId: true, status: true, autoDebitEnabled: true } });
     const mandateByRider = new Map<string, { status: string; autoDebitEnabled: boolean }>();
     for (const mandate of mandates) if (!mandateByRider.has(mandate.riderId)) mandateByRider.set(mandate.riderId, mandate);
-    return { items: rows.map((row) => ({ invoiceId: row.id, invoiceNumber: row.invoiceNumber, rider: row.rider, agreementNumber: row.agreementId, billingPeriodStart: row.billingPeriodStart, billingPeriodEnd: row.billingPeriodEnd, dueDate: row.dueDate, totalAmount: row.totalAmount.toFixed(2), paidAmount: row.paidAmount.toFixed(2), outstandingAmount: row.outstandingAmount.toFixed(2), currency: row.currency, status: row.status, autoPay: mandateByRider.get(row.riderId) ?? null })), page, pageSize, hasMore };
+    return { items: rows.map((row) => ({ invoiceId: row.id, invoiceNumber: row.invoiceNumber, rider: row.rider, agreementNumber: row.agreementId, billingPeriodStart: row.billingPeriodStart, billingPeriodEnd: row.billingPeriodEnd, dueDate: row.dueDate, totalAmount: row.totalAmount.toFixed(2), paidAmount: row.paidAmount.toFixed(2), outstandingAmount: row.outstandingAmount.toFixed(2), currency: row.currency, status: row.status, autoPay: mandateByRider.get(row.riderId) ?? null })), page, pageSize, hasMore, total, meta: { page, pageSize, total } };
   }
   async audit(clientId: string, page: number) {
     const agreements = await this.db.riderRentalAgreement.findMany({
