@@ -30,10 +30,31 @@ export class FleetReportsService {
   }
 
   async submission(clientId: string, window: Window) {
-    return this.prisma.vehicleSubmission.findMany({
-      where: { clientId, ...dateWindow(window, 'createdAt') },
+    const rows = await this.prisma.inspection.findMany({
+      where: { clientId, type: 'POST_DEALLOCATION', ...dateWindow(window, 'createdAt') },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, status: true, mechanicChecksComplete: true, confirmedAt: true, createdAt: true, updatedAt: true, allocation: { select: { fleet: { select: { fleetCode: true, vehicleNumber: true } }, rider: { select: { name: true, mobile: true } } } }, inspection: { select: { type: true, status: true, completedBy: true, completedAt: true, safeForReuse: true } }, reports: { select: { mechanicName: true, summary: true, fleetStatus: true, safeForReuse: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 } },
+      select: {
+        id: true, status: true, completedBy: true, completedAt: true,
+        safeForReuse: true, createdAt: true, updatedAt: true,
+        allocation: { select: { fleet: { select: { fleetCode: true, vehicleNumber: true } }, rider: { select: { name: true, mobile: true } } } },
+        vehicleSubmission: {
+          select: {
+            id: true, status: true, mechanicChecksComplete: true, confirmedAt: true,
+            reports: { select: { mechanicName: true, summary: true, fleetStatus: true, safeForReuse: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+          },
+        },
+      },
     });
+    return rows.map((row) => ({
+      id: row.vehicleSubmission?.id ?? row.id,
+      status: row.vehicleSubmission?.status ?? row.status,
+      mechanicChecksComplete: row.vehicleSubmission?.mechanicChecksComplete ?? row.status === 'COMPLETED',
+      confirmedAt: row.vehicleSubmission?.confirmedAt ?? row.completedAt,
+      createdAt: row.vehicleSubmission?.id ? row.vehicleSubmission.confirmedAt ?? row.createdAt : row.createdAt,
+      updatedAt: row.updatedAt,
+      allocation: row.allocation,
+      inspection: { type: 'POST_DEALLOCATION', status: row.status, completedBy: row.completedBy, completedAt: row.completedAt, safeForReuse: row.safeForReuse },
+      reports: row.vehicleSubmission?.reports ?? [],
+    }));
   }
 }
