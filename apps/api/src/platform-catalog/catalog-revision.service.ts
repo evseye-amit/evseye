@@ -368,7 +368,16 @@ export class CatalogRevisionService {
     if (!subscription.packageRevision?.publishedAt)
       throw new BadRequestException('Assign a published Package revision first.');
     const body = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : {};
-    const raw = body.overrides;
+    let raw = body.overrides;
+    if (raw === undefined) {
+      const published = await this.prisma.clientWorkflowRevision.findFirst({
+        where: { subscriptionId, publishedAt: { not: null } },
+        orderBy: { version: 'desc' },
+        select: { snapshot: true },
+      });
+      const publishedSnapshot = published?.snapshot as { overrides?: unknown } | undefined;
+      raw = Array.isArray(publishedSnapshot?.overrides) ? publishedSnapshot.overrides : [];
+    }
     if (!Array.isArray(raw)) throw new BadRequestException('Provide a list of Feature overrides.');
     if (raw.length > 250) throw new BadRequestException('Too many Feature overrides.');
     const included = new Map(((subscription.packageRevision.snapshot as { features?: Array<{

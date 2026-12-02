@@ -5523,6 +5523,27 @@ function ClientConfigurationSettings({
     }
   }
 
+  function selectFeatureRevision(revision: any) {
+    setSelectedFeatureRevisionId(String(revision.id));
+    const snapshot = Array.isArray(revision.snapshot) ? revision.snapshot : [];
+    setFeatureConfigurationDrafts(Object.fromEntries(snapshot.map((item: any) => [
+      item.featureId,
+      item.configuration ? JSON.stringify(item.configuration, null, 2) : "",
+    ])));
+  }
+
+  function sameRevision(left: any, right: any) {
+    return left != null && right != null && String(left) === String(right);
+  }
+
+  async function persistFeatureDraftSnapshot(snapshot: any[]) {
+    const response = await request(`/platform/clients/${clientId}/feature-revisions/draft`, {
+      method: "POST",
+      body: JSON.stringify({ snapshot }),
+    }, token);
+    return response.data ?? response;
+  }
+
   async function saveBranding() {
     setSaving(true);
     setError("");
@@ -5659,6 +5680,12 @@ function ClientConfigurationSettings({
       const saved = featureDraft
         ? { ...item.clientFeature, enabled, configuration: featureConfiguration ?? null, source: "CUSTOM" }
         : (() => { throw new Error("A feature draft must be selected before editing features."); })();
+      const updatedSnapshot = (featureDraft.snapshot ?? []).map((snapshotItem: any) =>
+        String(snapshotItem.featureId) === String(item.packageFeature.featureId)
+          ? { ...snapshotItem, enabled, source: "CUSTOM", configuration: featureConfiguration ?? null }
+          : snapshotItem,
+      );
+      const savedDraft = await persistFeatureDraftSnapshot(updatedSnapshot);
       setConfiguration((current: any) => ({
         ...current,
         featureEntitlements: (current.featureEntitlements ?? []).map((entry: any) =>
@@ -5669,14 +5696,7 @@ function ClientConfigurationSettings({
         riderOnboarding: {
           ...current.riderOnboarding,
           featureRevisions: (current.riderOnboarding?.featureRevisions ?? []).map((revision: any) =>
-            revision.id !== featureDraft?.id ? revision : {
-              ...revision,
-              snapshot: (revision.snapshot ?? []).map((snapshotItem: any) =>
-                String(snapshotItem.featureId) === String(item.packageFeature.featureId)
-                  ? { ...snapshotItem, enabled, source: "CUSTOM", configuration: featureConfiguration ?? null }
-                  : snapshotItem,
-              ),
-            },
+            sameRevision(revision.id, savedDraft.id) ? savedDraft : revision,
           ),
         },
       }));
@@ -5697,6 +5717,12 @@ function ClientConfigurationSettings({
     setError("");
     try {
       if (!featureDraft) throw new Error("A feature draft must be selected before editing features.");
+      const updatedSnapshot = (featureDraft.snapshot ?? []).map((snapshotItem: any) =>
+        String(snapshotItem.featureId) === String(item.packageFeature.featureId)
+          ? { ...snapshotItem, enabled: item.packageFeature.isIncluded, source: "PACKAGE", configuration: item.packageFeature.feature.configuration ?? null }
+          : snapshotItem,
+      );
+      const savedDraft = await persistFeatureDraftSnapshot(updatedSnapshot);
       setConfiguration((current: any) => ({
         ...current,
         featureEntitlements: (current.featureEntitlements ?? []).map((entry: any) =>
@@ -5707,14 +5733,7 @@ function ClientConfigurationSettings({
         riderOnboarding: {
           ...current.riderOnboarding,
           featureRevisions: (current.riderOnboarding?.featureRevisions ?? []).map((revision: any) =>
-            revision.id !== featureDraft?.id ? revision : {
-              ...revision,
-              snapshot: (revision.snapshot ?? []).map((snapshotItem: any) =>
-                String(snapshotItem.featureId) === String(item.packageFeature.featureId)
-                  ? { ...snapshotItem, enabled: item.packageFeature.isIncluded, source: "PACKAGE", configuration: item.packageFeature.feature.configuration ?? null }
-                  : snapshotItem,
-              ),
-            },
+            sameRevision(revision.id, savedDraft.id) ? savedDraft : revision,
           ),
         },
       }));
@@ -5737,14 +5756,16 @@ function ClientConfigurationSettings({
     try {
       const snapshot = Array.isArray(featureDraft?.snapshot)
         ? featureDraft.snapshot
-        : (configuration?.featureEntitlements ?? []).map((entry: any) => ({ featureId: entry.packageFeature.featureId, enabled: Boolean(entry.enabled), source: entry.overridden ? "CUSTOM" : "PACKAGE", configuration: entry.overridden ? (entry.configuration ?? null) : (entry.packageFeature.feature.configuration ?? null) }));
+        : Array.isArray(latestPublishedFeatureRevision?.snapshot)
+          ? latestPublishedFeatureRevision.snapshot
+          : (configuration?.featureEntitlements ?? []).map((entry: any) => ({ featureId: entry.packageFeature.featureId, enabled: Boolean(entry.enabled), source: entry.overridden ? "CUSTOM" : "PACKAGE", configuration: entry.overridden ? (entry.configuration ?? null) : (entry.packageFeature.feature.configuration ?? null) }));
       const response = await request(`/platform/clients/${clientId}/feature-revisions/draft`, { method: "POST", body: JSON.stringify({ snapshot }) }, token);
       const draft = response.data ?? response;
       setConfiguration((current: any) => ({
         ...current,
-        riderOnboarding: { ...current.riderOnboarding, featureRevisions: [draft, ...(current.riderOnboarding?.featureRevisions ?? []).filter((revision: any) => revision.id !== draft.id)] },
+        riderOnboarding: { ...current.riderOnboarding, featureRevisions: [draft, ...(current.riderOnboarding?.featureRevisions ?? []).filter((revision: any) => !sameRevision(revision.id, draft.id))] },
       }));
-      setSelectedFeatureRevisionId(draft.id);
+      selectFeatureRevision(draft);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save feature draft.");
     } finally {
@@ -5779,8 +5800,8 @@ function ClientConfigurationSettings({
   const featureDraft = featureRevisions.find((revision: any) => !revision.publishedAt);
   const latestPublishedFeatureRevision = featureRevisions.find((revision: any) => Boolean(revision.publishedAt));
   const effectiveFeatureRevision = featureDraft ?? latestPublishedFeatureRevision;
-  const selectedFeatureRevision = featureRevisions.find((revision: any) => revision.id === selectedFeatureRevisionId) ?? effectiveFeatureRevision;
-  const selectedFeatureRevisionEditable = Boolean(selectedFeatureRevision && featureDraft && selectedFeatureRevision.id === featureDraft.id);
+  const selectedFeatureRevision = featureRevisions.find((revision: any) => sameRevision(revision.id, selectedFeatureRevisionId)) ?? effectiveFeatureRevision;
+  const selectedFeatureRevisionEditable = Boolean(selectedFeatureRevision && featureDraft && sameRevision(selectedFeatureRevision.id, featureDraft.id));
   const effectiveFeatureSnapshot = Array.isArray(selectedFeatureRevision?.snapshot)
     ? selectedFeatureRevision.snapshot
     : null;
@@ -5841,7 +5862,7 @@ function ClientConfigurationSettings({
                   {featureDraft && <span className="sa-feature-draft-status">Draft v{featureDraft.version}</span>}
                   <button type="button" className="secondary" onClick={() => setShowFeatureHistory((value) => !value)}>{showFeatureHistory ? "Hide version history" : "Version history"}</button>
                   {featureDraft && !selectedFeatureRevisionEditable
-                    ? <button type="button" onClick={() => setSelectedFeatureRevisionId(featureDraft.id)} disabled={saving}>Edit draft</button>
+                    ? <button type="button" onClick={() => selectFeatureRevision(featureDraft)} disabled={saving}>Edit draft</button>
                     : <button type="button" onClick={() => void saveFeatureDraft()} disabled={saving || !configuration.featureEntitlements?.length}>{saving ? (featureDraft ? "Saving…" : "Creating…") : (featureDraft ? "Save draft" : "Create draft")}</button>}
                   {featureDraft && <><button type="button" onClick={() => void publishFeatureDraft()} disabled={saving}>Publish</button><button type="button" className="danger" onClick={() => void discardFeatureDraft()} disabled={saving}>Discard</button></>}
                 </div>
@@ -5855,7 +5876,7 @@ function ClientConfigurationSettings({
               {showFeatureHistory && <div className="sa-feature-version-history">
                 <h4>Feature version history</h4>
                 <table><thead><tr><th>Version</th><th>Status</th><th>Features</th><th>Published</th></tr></thead><tbody>
-                  {featureRevisions.map((revision: any) => { const snapshot = Array.isArray(revision.snapshot) ? revision.snapshot : []; const enabledCount = snapshot.filter((item: any) => item.enabled).length; const overrideCount = snapshot.filter((item: any) => item.source !== "PACKAGE").length; return <tr key={revision.id} className={selectedFeatureRevision?.id === revision.id ? "is-selected" : ""} aria-selected={selectedFeatureRevision?.id === revision.id} tabIndex={0} onClick={() => setSelectedFeatureRevisionId(revision.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedFeatureRevisionId(revision.id); } }}><td><button type="button" className="sa-feature-version-link" onClick={(event) => { event.stopPropagation(); setSelectedFeatureRevisionId(revision.id); }}>v{revision.version}</button></td><td>{revision.publishedAt ? "Published" : "Draft"}</td><td>{enabledCount}/{snapshot.length} enabled · {overrideCount} overridden</td><td>{revision.publishedAt ? new Date(revision.publishedAt).toLocaleDateString("en-IN") : "—"}</td></tr>; })}
+                  {featureRevisions.map((revision: any) => { const snapshot = Array.isArray(revision.snapshot) ? revision.snapshot : []; const enabledCount = snapshot.filter((item: any) => item.enabled).length; const overrideCount = snapshot.filter((item: any) => item.source !== "PACKAGE").length; const selected = sameRevision(selectedFeatureRevision?.id, revision.id); return <tr key={revision.id} className={selected ? "is-selected" : ""} aria-selected={selected} tabIndex={0} onClick={() => selectFeatureRevision(revision)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectFeatureRevision(revision); } }}><td><button type="button" className="sa-feature-version-link" onClick={(event) => { event.stopPropagation(); selectFeatureRevision(revision); }}>v{revision.version}</button></td><td>{revision.publishedAt ? "Published" : "Draft"}</td><td>{enabledCount}/{snapshot.length} enabled · {overrideCount} overridden</td><td>{revision.publishedAt ? new Date(revision.publishedAt).toLocaleDateString("en-IN") : "—"}</td></tr>; })}
                   {!featureRevisions.length && <tr><td colSpan={4}>No feature revisions yet.</td></tr>}
                 </tbody></table>
               </div>}
