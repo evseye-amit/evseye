@@ -30,22 +30,35 @@ export class FleetReportsService {
   }
 
   async submission(clientId: string, window: Window) {
-    const rows = await this.prisma.inspection.findMany({
-      where: { clientId, type: 'POST_DEALLOCATION', ...dateWindow(window, 'createdAt') },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true, status: true, completedBy: true, completedAt: true,
-        safeForReuse: true, createdAt: true, updatedAt: true,
-        allocation: { select: { fleet: { select: { fleetCode: true, vehicleNumber: true } }, rider: { select: { name: true, mobile: true } } } },
-        vehicleSubmission: {
-          select: {
-            id: true, status: true, mechanicChecksComplete: true, confirmedAt: true,
-            reports: { select: { mechanicName: true, summary: true, fleetStatus: true, safeForReuse: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+    const [inspections, submissions] = await Promise.all([
+      this.prisma.inspection.findMany({
+        where: { clientId, type: 'POST_DEALLOCATION', ...dateWindow(window, 'createdAt') },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true, status: true, completedBy: true, completedAt: true,
+          safeForReuse: true, createdAt: true, updatedAt: true,
+          allocation: { select: { fleet: { select: { fleetCode: true, vehicleNumber: true } }, rider: { select: { name: true, mobile: true } } } },
+          vehicleSubmission: {
+            select: {
+              id: true, status: true, mechanicChecksComplete: true, confirmedAt: true,
+              reports: { select: { mechanicName: true, summary: true, fleetStatus: true, safeForReuse: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+            },
           },
         },
-      },
-    });
-    return rows.map((row) => ({
+      }),
+      this.prisma.vehicleSubmission.findMany({
+        where: { clientId, ...dateWindow(window, 'createdAt') },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true, status: true, mechanicChecksComplete: true, confirmedAt: true, createdAt: true, updatedAt: true,
+          allocation: { select: { fleet: { select: { fleetCode: true, vehicleNumber: true } }, rider: { select: { name: true, mobile: true } } } },
+          inspection: { select: { type: true, status: true, completedBy: true, completedAt: true, safeForReuse: true } },
+          reports: { select: { mechanicName: true, summary: true, fleetStatus: true, safeForReuse: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+        },
+      }),
+    ]);
+    const inspectionIds = new Set(inspections.map((row) => row.vehicleSubmission?.id));
+    const inspectionRows = inspections.map((row) => ({
       id: row.vehicleSubmission?.id ?? row.id,
       status: row.vehicleSubmission?.status ?? row.status,
       mechanicChecksComplete: row.vehicleSubmission?.mechanicChecksComplete ?? row.status === 'COMPLETED',
@@ -56,5 +69,13 @@ export class FleetReportsService {
       inspection: { type: 'POST_DEALLOCATION', status: row.status, completedBy: row.completedBy, completedAt: row.completedAt, safeForReuse: row.safeForReuse },
       reports: row.vehicleSubmission?.reports ?? [],
     }));
+    const submissionOnlyRows = submissions
+      .filter((row) => !inspectionIds.has(row.id))
+      .map((row) => ({
+        id: row.id, status: row.status, mechanicChecksComplete: row.mechanicChecksComplete,
+        confirmedAt: row.confirmedAt, createdAt: row.createdAt, updatedAt: row.updatedAt,
+        allocation: row.allocation, inspection: row.inspection, reports: row.reports,
+      }));
+    return [...inspectionRows, ...submissionOnlyRows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 }
