@@ -14,16 +14,16 @@ import { FleetReportsService } from './fleet-reports.service.js';
 export class FleetReportsController {
   constructor(private readonly reports: FleetReportsService, private readonly clients: ClientContextService) {}
 
-  @Get('all-fleet') allFleet(@CurrentUser() user: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
-    return { data: this.reports.allFleet(this.clients.requireClientId(user), { from, to }) };
+  @Get('all-fleet') async allFleet(@CurrentUser() user: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
+    return { data: await this.reports.allFleet(this.clients.requireClientId(user), { from, to }) };
   }
 
-  @Get('allocation') allocation(@CurrentUser() user: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
-    return { data: this.reports.allocation(this.clients.requireClientId(user), { from, to }) };
+  @Get('allocation') async allocation(@CurrentUser() user: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
+    return { data: await this.reports.allocation(this.clients.requireClientId(user), { from, to }) };
   }
 
-  @Get('submission') submission(@CurrentUser() user: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
-    return { data: this.reports.submission(this.clients.requireClientId(user), { from, to }) };
+  @Get('submission') async submission(@CurrentUser() user: AuthUser, @Query('from') from?: string, @Query('to') to?: string) {
+    return { data: await this.reports.submission(this.clients.requireClientId(user), { from, to }) };
   }
 }
 
